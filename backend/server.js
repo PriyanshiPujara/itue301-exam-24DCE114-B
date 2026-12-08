@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/db');
+const registerNotificationListener = require('./listeners/notificationListener');
 const requestLogger = require('./middleware/requestLogger');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 const authRoutes = require('./routes/authRoutes');
@@ -12,7 +13,7 @@ const app = express();
 
 // Middleware order: requestLogger -> cors/json -> API routers -> 404 -> error handler
 app.use(requestLogger);
-app.use(cors());
+app.use(cors({ exposedHeaders: ['X-Cache'] }));
 app.use(express.json());
 
 app.use('/api/v1/auth', authRoutes);
@@ -27,6 +28,7 @@ const PORT = process.env.PORT || 5000;
 const startServer = async () => {
   try {
     await connectDB();
+    registerNotificationListener();
     app.listen(PORT, () => {
       console.log(`SwiftParcel backend listening on port ${PORT}`);
     });
