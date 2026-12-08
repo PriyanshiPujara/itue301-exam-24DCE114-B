@@ -1,0 +1,222 @@
+{
+  "info": {
+    "name": "SwiftParcel Courier Booking & Tracking API (SET A - 24DCE114)",
+    "description": "ITUE301 Practical Examination Postman Collection covering all 8 REST endpoints, auth guards, role checks, validation, caching, and status transitions.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "customerToken", "value": "" },
+    { "key": "agentToken", "value": "" },
+    { "key": "operationalHubId", "value": "" },
+    { "key": "nonOperationalHubId", "value": "" },
+    { "key": "parcelId", "value": "" },
+    { "key": "testEmail", "value": "customer1@example.com" },
+    { "key": "testPassword", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth - Register Customer (201)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Priyanshi Customer\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"phone\": \"9876543210\",\n  \"role\": \"agent\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/auth/register"
+      }
+    },
+    {
+      "name": "2. Auth - Duplicate Email (409)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Duplicate User\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/auth/register"
+      }
+    },
+    {
+      "name": "3. Auth - Login (200 & Save JWT)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "if (data.token) { pm.collectionVariables.set('customerToken', data.token); }"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/auth/login"
+      }
+    },
+    {
+      "name": "4. Hubs - List All Hubs (X-Cache MISS/HIT)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/hubs"
+      }
+    },
+    {
+      "name": "5. Hubs - Update Hub Wrong Role (403)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isOperational\": true\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/hubs/{{operationalHubId}}"
+      }
+    },
+    {
+      "name": "6. Hubs - Update Hub as Agent (200 & Invalidates Cache)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isOperational\": true\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/hubs/{{operationalHubId}}"
+      }
+    },
+    {
+      "name": "7. Parcels - Missing Token (401)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/parcels/my"
+      }
+    },
+    {
+      "name": "8. Parcels - Invalid Token (401)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer invalid.token.value" }],
+        "url": "{{baseUrl}}/api/v1/parcels/my"
+      }
+    },
+    {
+      "name": "9. Parcels - Book Parcel Validation Error (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"originHubId\": \"{{operationalHubId}}\",\n  \"destinationCity\": \"Mumbai\",\n  \"weightKg\": 45,\n  \"serviceType\": \"standard\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/parcels"
+      }
+    },
+    {
+      "name": "10. Parcels - Book Parcel Non-Operational Hub (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"originHubId\": \"{{nonOperationalHubId}}\",\n  \"destinationCity\": \"Mumbai\",\n  \"weightKg\": 2.5,\n  \"serviceType\": \"standard\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/parcels"
+      }
+    },
+    {
+      "name": "11. Parcels - Book Express Parcel (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const data = pm.response.json();",
+              "if (data.parcel && data.parcel._id) { pm.collectionVariables.set('parcelId', data.parcel._id); }"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"originHubId\": \"{{operationalHubId}}\",\n  \"destinationCity\": \"Delhi\",\n  \"weightKg\": 3.3,\n  \"serviceType\": \"express\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/parcels"
+      }
+    },
+    {
+      "name": "12. Parcels - Get My Parcels (200)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+        "url": "{{baseUrl}}/api/v1/parcels/my"
+      }
+    },
+    {
+      "name": "13. Parcels - Update Status Valid Transition (200)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"in-transit\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/parcels/{{parcelId}}/status"
+      }
+    },
+    {
+      "name": "14. Parcels - Update Status Invalid Transition (400)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"delivered\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/parcels/{{parcelId}}/status"
+      }
+    },
+    {
+      "name": "15. Parcels - Cancel Parcel (200 or 400 if not booked)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+        "url": "{{baseUrl}}/api/v1/parcels/{{parcelId}}/cancel"
+      }
+    }
+  ]
+}
